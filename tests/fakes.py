@@ -25,7 +25,10 @@ class FakeMessages:
 class FakeClient:
     def __init__(self, script: list[Message | Exception]) -> None:
         self.messages = FakeMessages(script)
-        self.requests = self.messages.requests
+
+    @property
+    def requests(self) -> list[dict[str, object]]:
+        return self.messages.requests
 
 
 def text_reply(
