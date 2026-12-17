@@ -50,8 +50,3 @@ uv run ruff check
 uv run ruff format --check
 uv run pytest
 ```
-
-## GitHub
-
-The repo is `dor1402/atrax`. `git push` already uses dor1402. Every `gh` command needs
-`GH_TOKEN="$(gh auth token --user dor1402)"` in front. Never switch the active `gh` account.
