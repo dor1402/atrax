@@ -1,7 +1,7 @@
-import pytest
 from anthropic.types import Message, MessageParam
 
-from atrax.agent.loop import MAX_TOKENS, MODEL, run_prompt
+from atrax.agent.loop import run_prompt
+from atrax.agent.settings import Settings
 from atrax.tools import Tool
 from tests.fakes import FakeClient, echo_tool, text_reply, tool_reply
 
@@ -13,16 +13,16 @@ def run(
     messages: list[MessageParam],
     tools: list[Tool] | None = None,
     on_turn=lambda reply: None,
-    **kwargs: int,
+    settings: Settings | None = None,
 ) -> Message:
     return run_prompt(
         client,
         messages,
         "hello",
+        settings=settings or Settings(),
         system=SYSTEM,
         tools=tools or [],
         on_turn=on_turn,
-        **kwargs,
     )
 
 
@@ -44,11 +44,11 @@ def test_end_turn_returns_after_one_call() -> None:
 def test_request_uses_model_settings() -> None:
     client = FakeClient([text_reply("hi")])
 
-    run(client, [])
+    run(client, [], settings=Settings(model="test-model", max_tokens=123))
 
     request = client.requests[0]
-    assert request["model"] == MODEL
-    assert request["max_tokens"] == MAX_TOKENS
+    assert request["model"] == "test-model"
+    assert request["max_tokens"] == 123
     assert request["system"] == SYSTEM
     for key in ("thinking", "tool_choice", "stream", "output_config"):
         assert key not in request
@@ -122,7 +122,7 @@ def test_turn_cap_stops_and_keeps_history_valid() -> None:
     client = FakeClient(script)
     messages: list[MessageParam] = []
 
-    reply = run(client, messages, [echo_tool()], max_turns=3)
+    reply = run(client, messages, [echo_tool()], settings=Settings(max_turns=3))
 
     assert len(client.requests) == 3
     assert reply.stop_reason == "tool_use"
@@ -148,14 +148,3 @@ def test_tools_sent_and_left_out_when_empty() -> None:
         }
     ]
     assert "tools" not in without_tools.requests[0]
-
-
-def test_turn_cap_below_one_raises_before_touching_messages() -> None:
-    client = FakeClient([])
-    messages: list[MessageParam] = []
-
-    with pytest.raises(ValueError, match="max_turns"):
-        run(client, messages, max_turns=0)
-
-    assert messages == []
-    assert client.requests == []

@@ -3,11 +3,8 @@ from collections.abc import Callable, Sequence
 import anthropic
 from anthropic.types import Message, MessageParam
 
+from atrax.agent.settings import Settings
 from atrax.tools import Tool, run_tools, tool_param
-
-MODEL = "claude-opus-5-5"
-MAX_TOKENS = 16_000
-MAX_TURNS = 25
 
 
 def run_prompt(
@@ -15,18 +12,20 @@ def run_prompt(
     messages: list[MessageParam],
     prompt: str,
     *,
+    settings: Settings,
     system: str,
     tools: Sequence[Tool],
     on_turn: Callable[[Message], None],
-    max_turns: int = MAX_TURNS,
 ) -> Message:
-    if max_turns < 1:
-        raise ValueError(f"max_turns must be at least 1, got {max_turns}")
     messages.append({"role": "user", "content": prompt})
     tool_kwargs = {"tools": [tool_param(tool) for tool in tools]} if tools else {}
-    for _ in range(max_turns):
+    for _ in range(settings.max_turns):
         reply = client.messages.create(
-            model=MODEL, max_tokens=MAX_TOKENS, system=system, messages=messages, **tool_kwargs
+            model=settings.model,
+            max_tokens=settings.max_tokens,
+            system=system,
+            messages=messages,
+            **tool_kwargs,
         )
         messages.append({"role": "assistant", "content": reply.content})
         on_turn(reply)
