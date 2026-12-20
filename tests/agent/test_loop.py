@@ -3,18 +3,9 @@ from anthropic.types import Message, MessageParam
 
 from atrax.agent.loop import MAX_TOKENS, MODEL, run_prompt
 from atrax.tools import Tool
-from tests.fakes import FakeClient, text_reply, tool_reply
+from tests.fakes import FakeClient, echo_tool, text_reply, tool_reply
 
 SYSTEM = "You are a test."
-
-
-def echo_tool(name: str = "echo") -> Tool:
-    return Tool(
-        name=name,
-        description=f"Returns {name} input.",
-        input_schema={"type": "object", "properties": {"text": {"type": "string"}}},
-        run=lambda tool_input: f"{name}: {tool_input['text']}",
-    )
 
 
 def run(
