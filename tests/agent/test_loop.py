@@ -1,3 +1,4 @@
+import pytest
 from anthropic.types import Message, MessageParam
 
 from atrax.agent.loop import MAX_TOKENS, MODEL, run_prompt
@@ -156,3 +157,14 @@ def test_tools_sent_and_left_out_when_empty() -> None:
         }
     ]
     assert "tools" not in without_tools.requests[0]
+
+
+def test_turn_cap_below_one_raises_before_touching_messages() -> None:
+    client = FakeClient([])
+    messages: list[MessageParam] = []
+
+    with pytest.raises(ValueError, match="max_turns"):
+        run(client, messages, max_turns=0)
+
+    assert messages == []
+    assert client.requests == []

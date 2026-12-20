@@ -20,6 +20,8 @@ def run_prompt(
     on_turn: Callable[[Message], None],
     max_turns: int = MAX_TURNS,
 ) -> Message:
+    if max_turns < 1:
+        raise ValueError(f"max_turns must be at least 1, got {max_turns}")
     messages.append({"role": "user", "content": prompt})
     tool_kwargs = {"tools": [tool_param(tool) for tool in tools]} if tools else {}
     for _ in range(max_turns):
