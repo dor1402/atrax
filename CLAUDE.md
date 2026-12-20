@@ -1,0 +1,54 @@
+# Atrax
+
+Our own Python agent harness on the Claude API, built to learn how agents work. What it is and
+how to run it: [README.md](README.md). Design:
+[How a Python AI harness works](https://linear.app/dorantula/document/how-a-python-ai-harness-works-bf7fcd6b3577).
+This file holds the rules for changing the code.
+
+## Layout
+
+The code has three layers, one folder each:
+
+| Folder | Layer | Holds |
+|---|---|---|
+| `src/atrax/cli/` | Talks to the user | `repl.py`: the `atrax` command and the REPL. Later: display, slash commands, flags |
+| `src/atrax/agent/` | Builds and runs the conversation | `loop.py`: the core loop and the model settings. `prompt.py`: the system prompt. Later: sessions, compaction, subagents |
+| `src/atrax/tools/` | What the model can do | `__init__.py`: the tool contract (`Tool`, `tool_param`, `run_tools`). One module per tool or family of tools beside it, like `files.py` or `bash.py` |
+
+| Path | Holds |
+|---|---|
+| `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
+| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`. Tests import them from `tests.fakes` |
+| `docs/epics/<EPIC-ID>-<slug>/` | Each epic's plan and rulings: `EPIC.md` and `decisions.md` |
+
+A new module goes in the folder of its layer. An area that fits no layer, like permissions or
+the sandbox, gets its own folder when its epic is planned, with a ruling in that epic's
+`decisions.md`. So does any new top-level folder.
+
+## Rules
+
+1. **Imports go one way: `cli`, then `agent`, then `tools`.** `tools` never imports `agent` or
+   `cli`. `agent` never imports `cli`. `agent/prompt.py` imports no other atrax module.
+2. **Only `cli` talks to the user.** Other layers return values or call a callback that `cli`
+   passes in. A tool that must ask the user, like a yes or no before a command, takes that
+   callback as a parameter.
+3. **`tools/__init__.py` never imports a tool module.** `cli` builds the list of tools it
+   passes to the loop.
+4. **Only `cli` reads the clock, the working folder and the platform.** It passes them in as
+   parameters, so the other layers stay testable.
+5. **`messages` is append-only.** Append each reply's whole `content`. Never edit or drop an
+   old message.
+6. **Tests never call the API.** They use `FakeClient`. Live checks are run by hand.
+7. **Keep files and functions small.** A `.py` file under `src/` stays within 500 lines, and a
+   function has at most 8 branches (ruff `PLR0912`). Split a module before it reaches the cap.
+
+## Checks
+
+CI runs the same four commands, then fails if any `.py` file under `src/` is over 500 lines:
+
+```bash
+uv sync --locked
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```

@@ -14,3 +14,18 @@ how AI agents work: the loop that calls the model, runs its tools and feeds the 
 | Extensions | Subagents, MCP client, web fetch, memory |
 
 Each milestone holds a few epics in Linear. Plan an epic from this folder with `/chamely:epic DOR-<n>`.
+
+## Develop
+
+Needs [uv](https://docs.astral.sh/uv/). These four commands are the checks CI runs:
+
+```bash
+uv sync --locked
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```
+
+CI also fails when any `.py` file under `src/` is longer than 500 lines.
+
+The folder layout and the rules for changing the code are in [CLAUDE.md](CLAUDE.md).

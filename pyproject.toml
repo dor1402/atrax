@@ -1,0 +1,27 @@
+[project]
+name = "atrax"
+version = "0.1.0"
+description = "A Python agent harness on the Claude API, built to learn how agents work"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["anthropic>=2.22"]
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.17"]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT", "PLR0912"]
+
+[tool.ruff.lint.pylint]
+max-branches = 8
