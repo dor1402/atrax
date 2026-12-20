@@ -14,3 +14,7 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest
+      - name: Files under src/ stay within 500 lines
+        run: |
+          find src -name '*.py' -exec wc -l {} + |
+            awk '$2 != "total" && $1 > 500 { print $2 ": " $1 " lines"; too_long = 1 } END { exit too_long }'

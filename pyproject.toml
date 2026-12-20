@@ -21,4 +21,7 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT"]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT", "PLR0912"]
+
+[tool.ruff.lint.pylint]
+max-branches = 8

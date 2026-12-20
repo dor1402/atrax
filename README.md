@@ -26,4 +26,6 @@ uv run ruff format --check
 uv run pytest
 ```
 
+CI also fails when any `.py` file under `src/` is longer than 500 lines.
+
 The folder layout and the rules for changing the code are in [CLAUDE.md](CLAUDE.md).
