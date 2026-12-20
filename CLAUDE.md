@@ -18,7 +18,7 @@ The code has three layers, one folder each:
 | Path | Holds |
 |---|---|
 | `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
-| `tests/fakes.py` | `FakeClient` and the reply builders |
+| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`. Tests import them from `tests.fakes` |
 | `docs/epics/<EPIC-ID>-<slug>/` | Each epic's plan and rulings: `EPIC.md` and `decisions.md` |
 
 A new module goes in the folder of its layer. An area that fits no layer, like permissions or
