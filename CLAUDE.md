@@ -39,10 +39,12 @@ the sandbox, gets its own folder when its epic is planned, with a ruling in that
 5. **`messages` is append-only.** Append each reply's whole `content`. Never edit or drop an
    old message.
 6. **Tests never call the API.** They use `FakeClient`. Live checks are run by hand.
+7. **Keep files and functions small.** A `.py` file under `src/` stays within 500 lines, and a
+   function has at most 8 branches (ruff `PLR0912`). Split a module before it reaches the cap.
 
 ## Checks
 
-CI runs the same four commands:
+CI runs the same four commands, then fails if any `.py` file under `src/` is over 500 lines:
 
 ```bash
 uv sync --locked
