@@ -53,6 +53,7 @@ def answer(
             system=system,
             tools=[],
             on_turn=print_usage,
+            on_tool_result=lambda block, result: None,
         )
     except anthropic.APIError as error:
         print(f"Error: {error.message}")

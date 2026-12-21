@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 import anthropic
-from anthropic.types import Message, MessageParam
+from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock
 
 from atrax.agent.settings import Settings
 from atrax.tools import Tool, run_tools, tool_param
@@ -29,6 +29,7 @@ def run_prompt(
     system: str,
     tools: Sequence[Tool],
     on_turn: Callable[[Message], None],
+    on_tool_result: Callable[[ToolUseBlock, ToolResultBlockParam], None],
 ) -> PromptResult:
     messages.append({"role": "user", "content": prompt})
     tool_kwargs = {"tools": [tool_param(tool) for tool in tools]} if tools else {}
@@ -45,5 +46,8 @@ def run_prompt(
         if reply.stop_reason != "tool_use":
             return PromptResult(reply, EndReason.ANSWERED)
         blocks = [block for block in reply.content if block.type == "tool_use"]
-        messages.append({"role": "user", "content": run_tools(blocks, tools)})
+        results = run_tools(blocks, tools)
+        messages.append({"role": "user", "content": results})
+        for block, result in zip(blocks, results, strict=True):
+            on_tool_result(block, result)
     return PromptResult(reply, EndReason.TURN_CAP)

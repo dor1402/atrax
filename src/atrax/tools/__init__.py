@@ -2,18 +2,27 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from anthropic.types import ToolParam, ToolResultBlockParam, ToolUseBlock
+from pydantic import BaseModel, ValidationError
+
+
+class ToolError(Exception):
+    pass
 
 
 @dataclass(frozen=True)
-class Tool:
+class Tool[InputT: BaseModel]:
     name: str
     description: str
-    input_schema: dict[str, object]
-    run: Callable[[dict[str, object]], str]
+    input_model: type[InputT]
+    run: Callable[[InputT], str]
 
 
 def tool_param(tool: Tool) -> ToolParam:
-    return {"name": tool.name, "description": tool.description, "input_schema": tool.input_schema}
+    return {
+        "name": tool.name,
+        "description": tool.description,
+        "input_schema": tool.input_model.model_json_schema(),
+    }
 
 
 def run_tools(blocks: Sequence[ToolUseBlock], tools: Sequence[Tool]) -> list[ToolResultBlockParam]:
@@ -23,10 +32,22 @@ def run_tools(blocks: Sequence[ToolUseBlock], tools: Sequence[Tool]) -> list[Too
 
 def _run_tool(block: ToolUseBlock, tool: Tool | None) -> ToolResultBlockParam:
     if tool is None:
-        return {
-            "type": "tool_result",
-            "tool_use_id": block.id,
-            "content": f"Unknown tool: {block.name}",
-            "is_error": True,
-        }
-    return {"type": "tool_result", "tool_use_id": block.id, "content": tool.run(block.input)}
+        return _error_result(block, f"Unknown tool: {block.name}")
+    try:
+        content = tool.run(_checked_input(tool, block.input))
+    except ToolError as error:
+        return _error_result(block, str(error) or f"{tool.name} failed")
+    except Exception as error:
+        return _error_result(block, f"{tool.name} failed: {type(error).__name__}: {error}")
+    return {"type": "tool_result", "tool_use_id": block.id, "content": content}
+
+
+def _checked_input[InputT: BaseModel](tool: Tool[InputT], raw: object) -> InputT:
+    try:
+        return tool.input_model.model_validate(raw, extra="forbid")
+    except ValidationError as error:
+        raise ToolError(f"{tool.name} got invalid input: {error}") from error
+
+
+def _error_result(block: ToolUseBlock, content: str) -> ToolResultBlockParam:
+    return {"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": True}
