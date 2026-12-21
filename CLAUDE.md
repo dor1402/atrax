@@ -19,11 +19,12 @@ The code has three layers, one folder each:
 |---|---|
 | `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
 | `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`, fake tools in `tools.py`. Tests import them from `tests.fakes` |
-| `docs/decisions.md` | The few design decisions that are hard to reverse or would surprise, and why. Read it before changing how the loop is configured, how a prompt ends, or how the REPL handles errors |
+| `docs/decisions/<layer>.md` | That layer's design decisions, with the reason for each. Read the file for the layer you change before you change it |
 
 A new module goes in the folder of its layer. An area that fits no layer, like permissions or
-the sandbox, gets its own folder, recorded in `docs/decisions.md`. So does any new top-level
-folder.
+the sandbox, gets its own folder and its own `docs/decisions/<area>.md`. So does any new
+top-level folder. Record a decision there only when it is hard to reverse or would surprise a
+new reader, and not when this file, ruff or CI already enforce it.
 
 ## Rules
 
