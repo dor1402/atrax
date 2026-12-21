@@ -22,3 +22,14 @@ Since 2026-12-21.
 - **Why:** the model reads the error and tries another way. A crash would end the prompt.
   This is the one place in the code where a broad `except Exception` is meant to be. Tools
   raise `ToolError` with a message written for the model.
+
+## File tools stay inside the project folder
+
+Since 2026-12-21.
+
+- **Decision:** every file tool resolves its path against the working folder that `cli` passes
+  in, follows symlinks, and refuses any path that ends up outside that folder, with an
+  `is_error` result.
+- **Why:** the model writes the paths, so they are untrusted. Without the check, `read_file`
+  and `write_file` could reach any file the user can, with no approval step. `run_bash` is not
+  limited this way: it asks the user before every command instead.
