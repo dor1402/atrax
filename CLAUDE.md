@@ -19,11 +19,11 @@ The code has three layers, one folder each:
 |---|---|
 | `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
 | `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`, fake tools in `tools.py`. Tests import them from `tests.fakes` |
-| `docs/epics/<EPIC-ID>-<slug>/` | Each epic's plan and rulings: `EPIC.md` and `decisions.md` |
+| `docs/decisions.md` | The few design decisions that are hard to reverse or would surprise, and why. Read it before changing how the loop is configured, how a prompt ends, or how the REPL handles errors |
 
 A new module goes in the folder of its layer. An area that fits no layer, like permissions or
-the sandbox, gets its own folder when its epic is planned, with a ruling in that epic's
-`decisions.md`. So does any new top-level folder.
+the sandbox, gets its own folder, recorded in `docs/decisions.md`. So does any new top-level
+folder.
 
 ## Rules
 
