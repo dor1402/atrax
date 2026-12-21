@@ -15,6 +15,17 @@ how AI agents work: the loop that calls the model, runs its tools and feeds the 
 
 Each milestone holds a few epics in Linear. Plan an epic from this folder with `/chamely:epic DOR-<n>`.
 
+## Run
+
+Sign in with `ant auth login`, or set `ANTHROPIC_API_KEY`. Then start the REPL:
+
+```bash
+uv run atrax
+```
+
+Type a prompt at `> `. After each turn it prints the tokens that turn used. Type `/exit` or press
+Ctrl-D to leave.
+
 ## Develop
 
 Needs [uv](https://docs.astral.sh/uv/). These four commands are the checks CI runs:

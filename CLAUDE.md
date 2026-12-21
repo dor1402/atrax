@@ -18,7 +18,7 @@ The code has three layers, one folder each:
 | Path | Holds |
 |---|---|
 | `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
-| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`. Tests import them from `tests.fakes` |
+| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`, fake tools in `tools.py`. Tests import them from `tests.fakes` |
 | `docs/epics/<EPIC-ID>-<slug>/` | Each epic's plan and rulings: `EPIC.md` and `decisions.md` |
 
 A new module goes in the folder of its layer. An area that fits no layer, like permissions or
@@ -41,6 +41,8 @@ the sandbox, gets its own folder when its epic is planned, with a ruling in that
 6. **Tests never call the API.** They use `FakeClient`. Live checks are run by hand.
 7. **Keep files and functions small.** A `.py` file under `src/` stays within 500 lines, and a
    function has at most 8 branches (ruff `PLR0912`). Split a module before it reaches the cap.
+8. **Every test must be able to fail on a change to our own code.** Do not test the standard
+   library or the SDK, and do not pin wording.
 
 ## Checks
 
