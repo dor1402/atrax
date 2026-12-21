@@ -1,3 +1,4 @@
+import pytest
 from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock
 
 from atrax.agent.loop import EndReason, PromptResult, run_prompt
@@ -171,3 +172,19 @@ def test_tools_sent_and_left_out_when_empty() -> None:
         }
     ]
     assert "tools" not in without_tools.requests[0]
+
+
+def test_failing_on_tool_result_keeps_tool_results_in_history() -> None:
+    def explode(block: ToolUseBlock, result: ToolResultBlockParam) -> None:
+        raise RuntimeError("print failed")
+
+    messages: list[MessageParam] = []
+    client = FakeClient([tool_reply([("toolu_1", "echo", {"text": "a"})])])
+
+    with pytest.raises(RuntimeError, match="print failed"):
+        run(client, messages, [echo_tool()], on_tool_result=explode)
+
+    assert messages[-1] == {
+        "role": "user",
+        "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "echo: a"}],
+    }

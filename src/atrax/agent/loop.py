@@ -47,7 +47,7 @@ def run_prompt(
             return PromptResult(reply, EndReason.ANSWERED)
         blocks = [block for block in reply.content if block.type == "tool_use"]
         results = run_tools(blocks, tools)
+        messages.append({"role": "user", "content": results})
         for block, result in zip(blocks, results, strict=True):
             on_tool_result(block, result)
-        messages.append({"role": "user", "content": results})
     return PromptResult(reply, EndReason.TURN_CAP)
