@@ -12,7 +12,7 @@ The code has three layers, one folder each:
 | Folder | Layer | Holds |
 |---|---|---|
 | `src/atrax/cli/` | Talks to the user | `repl.py`: the `atrax` command and the REPL. Later: display, slash commands, flags |
-| `src/atrax/agent/` | Builds and runs the conversation | `loop.py`: the core loop and the model settings. `prompt.py`: the system prompt. Later: sessions, compaction, subagents |
+| `src/atrax/agent/` | Builds and runs the conversation | `loop.py`: the core loop. `settings.py`: the model settings, `Settings`. `prompt.py`: the system prompt. Later: sessions, compaction, subagents |
 | `src/atrax/tools/` | What the model can do | `__init__.py`: the tool contract (`Tool`, `tool_param`, `run_tools`). One module per tool or family of tools beside it, like `files.py` or `bash.py` |
 
 | Path | Holds |
