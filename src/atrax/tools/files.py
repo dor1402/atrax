@@ -61,7 +61,7 @@ def read_file(root: Path) -> Tool[ReadFileInput]:
         if not file.is_file():
             raise ToolError(f"No such file: {tool_input.path}")
         try:
-            return file.read_text(encoding="utf-8")
+            return file.read_bytes().decode("utf-8")
         except UnicodeDecodeError as error:
             raise ToolError(f"Not a UTF-8 text file: {tool_input.path}") from error
 
@@ -82,7 +82,7 @@ def write_file(root: Path) -> Tool[WriteFileInput]:
     def run(tool_input: WriteFileInput) -> str:
         file = resolve_inside(root, tool_input.path)
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(tool_input.content, encoding="utf-8")
+        file.write_text(tool_input.content, encoding="utf-8", newline="")
         return f"Wrote {len(tool_input.content)} characters to {tool_input.path}"
 
     return Tool(

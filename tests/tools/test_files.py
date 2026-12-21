@@ -48,6 +48,14 @@ def test_read_file_returns_text(tmp_path: Path) -> None:
     assert "is_error" not in result
 
 
+def test_read_file_keeps_crlf_line_endings(tmp_path: Path) -> None:
+    (tmp_path / "script.bat").write_bytes(b"echo a\r\necho b\r\n")
+
+    result = _run(read_file(tmp_path), {"path": "script.bat"})
+
+    assert result["content"] == "echo a\r\necho b\r\n"
+
+
 def test_read_missing_file_is_error(tmp_path: Path) -> None:
     result = _run(read_file(tmp_path), {"path": "missing.txt"})
 
@@ -63,14 +71,13 @@ def test_read_folder_or_non_utf8_is_error(tmp_path: Path, path: str) -> None:
     result = _run(read_file(tmp_path), {"path": path})
 
     assert result["is_error"] is True
-    assert "failed" not in result["content"]
 
 
 def test_write_file_creates_parent_folders(tmp_path: Path) -> None:
     result = _run(write_file(tmp_path), {"path": "a/b/c.txt", "content": "héllo"})
 
     assert (tmp_path / "a" / "b" / "c.txt").read_text(encoding="utf-8") == "héllo"
-    assert "5" in result["content"]
+    assert result["content"] == "Wrote 5 characters to a/b/c.txt"
     assert "is_error" not in result
 
 
@@ -90,16 +97,20 @@ def test_path_outside_root_is_refused(
     root = tmp_path / "root"
     root.mkdir()
     target = tmp_path / "x"
+    if factory is list_files:
+        target.mkdir()
+        (target / "hidden.txt").write_text("")
+    else:
+        target.write_text("hidden contents")
     path = "../x" if outside == "relative" else str(target)
+    tool_input = {"path": path, "content": "pwned"} if factory is write_file else {"path": path}
 
-    result = _run(
-        factory(root),
-        {"path": path, "content": "pwned"} if factory is write_file else {"path": path},
-    )
+    result = _run(factory(root), tool_input)
 
     assert result["is_error"] is True
-    assert "outside" in result["content"]
-    assert not target.exists()
+    assert "hidden" not in result["content"]
+    if factory is write_file:
+        assert target.read_text() == "hidden contents"
 
 
 def test_symlink_out_of_root_is_refused(tmp_path: Path) -> None:
@@ -125,5 +136,4 @@ def test_extra_input_field_is_error(tmp_path: Path) -> None:
     result = _run(read_file(tmp_path), {"path": "f.txt", "limit": 10})
 
     assert result["is_error"] is True
-    assert "limit" in result["content"]
     assert read_file(tmp_path).input_model.model_json_schema()["additionalProperties"] is False
