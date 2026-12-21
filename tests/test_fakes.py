@@ -24,7 +24,7 @@ def test_create_fails_when_script_runs_out() -> None:
     client.messages.create(messages=[])
     client.messages.create(messages=[])
 
-    with pytest.raises(AssertionError, match="2"):
+    with pytest.raises(AssertionError, match="scripted for 2 calls"):
         client.messages.create(messages=[])
 
 

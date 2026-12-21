@@ -4,7 +4,7 @@ import anthropic
 import pytest
 
 from atrax.agent.settings import Settings
-from atrax.cli.repl import repl
+from atrax.cli.repl import repl, usage_line
 from tests.fakes import FakeClient, text_reply, tool_reply
 
 
@@ -103,16 +103,16 @@ def test_api_error_returns_to_prompt(
     assert "back" in out
 
 
-def test_turn_cap_prints_no_blank_line(
+def test_reply_without_text_prints_only_usage(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    script_input(monkeypatch, ["go"])
-    call = [("toolu_1", "missing", {})]
-    client = FakeClient([tool_reply(call), tool_reply(call)])
+    script_input(monkeypatch, ["go", "/exit"])
+    reply = text_reply("")
+    client = FakeClient([reply])
 
-    run_repl(client, Settings(max_turns=2))
+    run_repl(client)
 
-    assert "\n\nStopped" not in capsys.readouterr().out
+    assert capsys.readouterr().out.splitlines() == [usage_line(reply.usage)]
 
 
 def test_prompt_without_sign_in_returns_to_prompt(
