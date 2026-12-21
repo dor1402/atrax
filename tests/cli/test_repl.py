@@ -1,11 +1,10 @@
 from collections.abc import Iterator
-from types import SimpleNamespace
 
 import anthropic
 import pytest
 
 from atrax.agent.settings import Settings
-from atrax.cli.repl import main, repl
+from atrax.cli.repl import repl
 from tests.fakes import FakeClient, text_reply, tool_reply
 
 
@@ -116,12 +115,14 @@ def test_turn_cap_prints_no_blank_line(
     assert "\n\nStopped" not in capsys.readouterr().out
 
 
-def test_main_without_sign_in_exits_before_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
-    unsigned = SimpleNamespace(api_key=None, auth_token=None, credentials=None)
-    monkeypatch.setattr("anthropic.Anthropic", lambda: unsigned)
-    monkeypatch.setattr("atrax.cli.repl.repl", lambda *args, **kwargs: pytest.fail("repl ran"))
+def test_prompt_without_sign_in_returns_to_prompt(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script_input(monkeypatch, ["hi"])
+    client = FakeClient([])
+    client.api_key = None
 
-    with pytest.raises(SystemExit) as exit_info:
-        main()
+    run_repl(client)
 
-    assert exit_info.value.code != 0
+    assert "Error:" in capsys.readouterr().out
+    assert client.requests == []

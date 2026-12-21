@@ -1,5 +1,4 @@
 import platform
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -14,13 +13,10 @@ NOT_SIGNED_IN = "Not signed in. Run `ant auth login` or set ANTHROPIC_API_KEY (s
 
 
 def main() -> None:
-    client = anthropic.Anthropic()
-    if not (client.api_key or client.auth_token or client.credentials):
-        sys.exit(NOT_SIGNED_IN)
     system = system_prompt(
         cwd=Path.cwd(), os_name=platform.platform(terse=True), today=date.today()
     )
-    repl(client, settings=Settings(), system=system)
+    repl(anthropic.Anthropic(), settings=Settings(), system=system)
 
 
 def repl(client: anthropic.Anthropic, *, settings: Settings, system: str) -> None:
@@ -45,6 +41,9 @@ def answer(
     settings: Settings,
     system: str,
 ) -> None:
+    if not (client.api_key or client.auth_token or client.credentials):
+        print(f"Error: {NOT_SIGNED_IN}")
+        return
     try:
         reply = run_prompt(
             client,

@@ -25,6 +25,9 @@ class FakeMessages:
 class FakeClient:
     def __init__(self, script: list[Message | Exception]) -> None:
         self.messages = FakeMessages(script)
+        self.api_key: str | None = "fake-key"
+        self.auth_token: str | None = None
+        self.credentials: object | None = None
 
     @property
     def requests(self) -> list[dict[str, object]]:
