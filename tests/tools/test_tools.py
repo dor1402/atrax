@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ValidationError, field_validator
 
 from atrax.tools import Tool, ToolError, run_tools, tool_param
 from tests.fakes import EchoInput, echo_tool, failing_tool, tool_reply
@@ -40,17 +40,19 @@ def test_run_tools_unknown_tool_is_error_result() -> None:
     ]
 
 
-def test_invalid_input_is_error_and_run_not_called() -> None:
-    calls: list[EchoInput] = []
-
+def _recording_tool(calls: list[EchoInput]) -> Tool[EchoInput]:
     def run(tool_input: EchoInput) -> str:
         calls.append(tool_input)
         return "ran"
 
-    tool = Tool(name="echo", description="Echo.", input_model=EchoInput, run=run)
+    return Tool(name="echo", description="Echo.", input_model=EchoInput, run=run)
+
+
+def test_invalid_input_is_error_and_run_not_called() -> None:
+    calls: list[EchoInput] = []
     reply = tool_reply([("toolu_1", "echo", {"wrong": 1})])
 
-    [result] = run_tools(reply.content, [tool])
+    [result] = run_tools(reply.content, [_recording_tool(calls)])
 
     assert result["is_error"] is True
     assert "echo" in result["content"]
@@ -109,3 +111,28 @@ def test_unexpected_error_in_input_check_becomes_error_result() -> None:
     assert result["is_error"] is True
     assert "echo" in result["content"]
     assert "AttributeError" in result["content"]
+
+
+def test_unknown_field_is_error_and_run_not_called() -> None:
+    calls: list[EchoInput] = []
+    reply = tool_reply([("toolu_1", "echo", {"text": "a", "limt": 1})])
+
+    [result] = run_tools(reply.content, [_recording_tool(calls)])
+
+    assert result["is_error"] is True
+    assert "limt" in result["content"]
+    assert calls == []
+
+
+def test_validation_error_inside_run_is_failure_not_bad_input() -> None:
+    try:
+        EchoInput.model_validate({})
+    except ValidationError as error:
+        inner_error = error
+    reply = tool_reply([("toolu_1", "explode", {"text": "a"})])
+
+    [result] = run_tools(reply.content, [failing_tool(inner_error)])
+
+    assert result["is_error"] is True
+    assert "explode" in result["content"]
+    assert "ValidationError" in result["content"]
