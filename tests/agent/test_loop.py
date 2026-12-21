@@ -1,6 +1,6 @@
 from anthropic.types import Message, MessageParam
 
-from atrax.agent.loop import run_prompt
+from atrax.agent.loop import EndReason, PromptResult, run_prompt
 from atrax.agent.settings import Settings
 from atrax.tools import Tool
 from tests.fakes import FakeClient, echo_tool, text_reply, tool_reply
@@ -14,7 +14,7 @@ def run(
     tools: list[Tool] | None = None,
     on_turn=lambda reply: None,
     settings: Settings | None = None,
-) -> Message:
+) -> PromptResult:
     return run_prompt(
         client,
         messages,
@@ -31,9 +31,10 @@ def test_end_turn_returns_after_one_call() -> None:
     client = FakeClient([answer])
     messages: list[MessageParam] = []
 
-    reply = run(client, messages)
+    result = run(client, messages)
 
-    assert reply is answer
+    assert result.reply is answer
+    assert result.end is EndReason.ANSWERED
     assert len(client.requests) == 1
     assert messages == [
         {"role": "user", "content": "hello"},
@@ -122,10 +123,10 @@ def test_turn_cap_stops_and_keeps_history_valid() -> None:
     client = FakeClient(script)
     messages: list[MessageParam] = []
 
-    reply = run(client, messages, [echo_tool()], settings=Settings(max_turns=3))
+    result = run(client, messages, [echo_tool()], settings=Settings(max_turns=3))
 
     assert len(client.requests) == 3
-    assert reply.stop_reason == "tool_use"
+    assert result.end is EndReason.TURN_CAP
     assert messages[-1]["role"] == "user"
     assert messages[-1]["content"] == [
         {"type": "tool_result", "tool_use_id": "toolu_2", "content": "echo: a"}
