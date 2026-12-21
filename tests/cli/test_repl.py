@@ -1,10 +1,11 @@
 from collections.abc import Iterator
+from types import SimpleNamespace
 
 import anthropic
 import pytest
 
 from atrax.agent.settings import Settings
-from atrax.cli.repl import repl
+from atrax.cli.repl import main, repl
 from tests.fakes import FakeClient, text_reply, tool_reply
 
 
@@ -101,3 +102,26 @@ def test_api_error_returns_to_prompt(
     out = capsys.readouterr().out
     assert "Error: offline" in out
     assert "back" in out
+
+
+def test_turn_cap_prints_no_blank_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script_input(monkeypatch, ["go"])
+    call = [("toolu_1", "missing", {})]
+    client = FakeClient([tool_reply(call), tool_reply(call)])
+
+    run_repl(client, Settings(max_turns=2))
+
+    assert "\n\nStopped" not in capsys.readouterr().out
+
+
+def test_main_without_sign_in_exits_before_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    unsigned = SimpleNamespace(api_key=None, auth_token=None, credentials=None)
+    monkeypatch.setattr("anthropic.Anthropic", lambda: unsigned)
+    monkeypatch.setattr("atrax.cli.repl.repl", lambda *args, **kwargs: pytest.fail("repl ran"))
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    assert exit_info.value.code != 0
