@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 from anthropic.types import ToolResultBlockParam
@@ -8,9 +9,13 @@ from tests.fakes import tool_reply
 
 
 def _run(
-    root: Path, command: str, *, approve: bool = True, timeout: float = 5
+    root: Path,
+    command: str,
+    *,
+    approve: Callable[[str], bool] = lambda _: True,
+    timeout: float = 5,
 ) -> ToolResultBlockParam:
-    tool = run_bash(root, approve=lambda _: approve, timeout=timeout)
+    tool = run_bash(root, approve=approve, timeout=timeout)
     reply = tool_reply([("toolu_1", tool.name, {"command": command})])
     [result] = run_tools(reply.content, [tool])
     return result
@@ -30,15 +35,13 @@ def test_approve_gets_the_command(tmp_path: Path) -> None:
         seen.append(command)
         return True
 
-    tool = run_bash(tmp_path, approve=approve, timeout=5)
-    reply = tool_reply([("toolu_1", tool.name, {"command": "echo hi && ls"})])
-    run_tools(reply.content, [tool])
+    _run(tmp_path, "echo hi && ls", approve=approve)
 
     assert seen == ["echo hi && ls"]
 
 
 def test_declined_command_does_not_run(tmp_path: Path) -> None:
-    result = _run(tmp_path, "touch made.txt", approve=False)
+    result = _run(tmp_path, "touch made.txt", approve=lambda _: False)
 
     assert result.get("is_error") is True
     assert not (tmp_path / "made.txt").exists()
