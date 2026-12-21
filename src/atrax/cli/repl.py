@@ -5,7 +5,7 @@ from pathlib import Path
 import anthropic
 from anthropic.types import Message, MessageParam, Usage
 
-from atrax.agent.loop import run_prompt
+from atrax.agent.loop import EndReason, run_prompt
 from atrax.agent.prompt import system_prompt
 from atrax.agent.settings import Settings
 
@@ -45,7 +45,7 @@ def answer(
         print(f"Error: {NOT_SIGNED_IN}")
         return
     try:
-        reply = run_prompt(
+        result = run_prompt(
             client,
             messages,
             prompt,
@@ -57,10 +57,10 @@ def answer(
     except anthropic.APIError as error:
         print(f"Error: {error.message}")
         return
-    text = "".join(block.text for block in reply.content if block.type == "text")
+    text = "".join(block.text for block in result.reply.content if block.type == "text")
     if text:
         print(text)
-    if reply.stop_reason == "tool_use":
+    if result.end is EndReason.TURN_CAP:
         print(f"Stopped after {settings.max_turns} turns.")
 
 
