@@ -1,9 +1,9 @@
-from anthropic.types import Message, MessageParam
+from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock
 
 from atrax.agent.loop import EndReason, PromptResult, run_prompt
 from atrax.agent.settings import Settings
 from atrax.tools import Tool
-from tests.fakes import FakeClient, echo_tool, text_reply, tool_reply
+from tests.fakes import EchoInput, FakeClient, echo_tool, text_reply, tool_reply
 
 SYSTEM = "You are a test."
 
@@ -14,6 +14,7 @@ def run(
     tools: list[Tool] | None = None,
     on_turn=lambda reply: None,
     settings: Settings | None = None,
+    on_tool_result=lambda block, result: None,
 ) -> PromptResult:
     return run_prompt(
         client,
@@ -23,6 +24,7 @@ def run(
         system=SYSTEM,
         tools=tools or [],
         on_turn=on_turn,
+        on_tool_result=on_tool_result,
     )
 
 
@@ -97,6 +99,26 @@ def test_parallel_tools_results_in_one_message() -> None:
     }
 
 
+def test_on_tool_result_called_per_tool_in_order() -> None:
+    first = tool_reply([("toolu_1", "echo", {"text": "a"}), ("toolu_2", "shout", {"text": "b"})])
+    seen: list[tuple[ToolUseBlock, ToolResultBlockParam]] = []
+
+    run(
+        FakeClient([first, text_reply("done")]),
+        [],
+        [echo_tool(), echo_tool("shout")],
+        on_tool_result=lambda block, result: seen.append((block, result)),
+    )
+
+    assert seen == [
+        (first.content[0], {"type": "tool_result", "tool_use_id": "toolu_1", "content": "echo: a"}),
+        (
+            first.content[1],
+            {"type": "tool_result", "tool_use_id": "toolu_2", "content": "shout: b"},
+        ),
+    ]
+
+
 def test_unknown_tool_returns_error_result() -> None:
     client = FakeClient([tool_reply([("toolu_1", "missing", {})]), text_reply("done")])
     messages: list[MessageParam] = []
@@ -145,7 +167,7 @@ def test_tools_sent_and_left_out_when_empty() -> None:
         {
             "name": tool.name,
             "description": tool.description,
-            "input_schema": tool.input_schema,
+            "input_schema": EchoInput.model_json_schema(),
         }
     ]
     assert "tools" not in without_tools.requests[0]
