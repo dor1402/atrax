@@ -22,8 +22,10 @@ def run_bash(root: Path, *, approve: Callable[[str], bool], timeout: float) -> T
                 tool_input.command,
                 shell=True,
                 cwd=root,
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
+                errors="replace",
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired as error:
@@ -39,7 +41,8 @@ def run_bash(root: Path, *, approve: Callable[[str], bool], timeout: float) -> T
         name="bash",
         description=(
             "Runs a shell command in the project folder and returns its exit code, stdout and "
-            "stderr. The user approves every command before it runs."
+            "stderr. The user approves every command before it runs. Redirect the output of a "
+            "background command, as in `cmd > log 2>&1 &`, or the call waits until it times out."
         ),
         input_model=BashInput,
         run=run,

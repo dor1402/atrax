@@ -1,6 +1,8 @@
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import pytest
 from anthropic.types import ToolResultBlockParam
 
 from atrax.tools import run_tools
@@ -58,3 +60,38 @@ def test_timeout_is_error(tmp_path: Path) -> None:
     result = _run(tmp_path, "sleep 5", timeout=0.2)
 
     assert result.get("is_error") is True
+    assert "TimeoutExpired" not in str(result["content"])
+
+
+def test_stderr_is_in_the_result(tmp_path: Path) -> None:
+    result = _run(tmp_path, "echo oops >&2")
+
+    assert "is_error" not in result
+    assert "oops" in str(result["content"])
+
+
+def test_bytes_that_are_not_utf8_keep_the_result(tmp_path: Path) -> None:
+    result = _run(tmp_path, "printf '\\377'; exit 7")
+
+    assert "is_error" not in result
+    assert "7" in str(result["content"])
+
+
+@pytest.fixture
+def typed_input() -> Iterator[None]:
+    read_end, write_end = os.pipe()
+    os.write(write_end, b"typed-into-repl\n")
+    os.close(write_end)
+    saved = os.dup(0)
+    os.dup2(read_end, 0)
+    os.close(read_end)
+    yield
+    os.dup2(saved, 0)
+    os.close(saved)
+
+
+@pytest.mark.usefixtures("typed_input")
+def test_command_does_not_read_repl_input(tmp_path: Path) -> None:
+    result = _run(tmp_path, "cat")
+
+    assert "typed-into-repl" not in str(result["content"])
