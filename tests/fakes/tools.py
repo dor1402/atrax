@@ -20,4 +20,4 @@ def failing_tool(error: Exception) -> Tool[EchoInput]:
     def run(tool_input: EchoInput) -> str:
         raise error
 
-    return Tool(name="fail", description="Always fails.", input_model=EchoInput, run=run)
+    return Tool(name="explode", description="Always fails.", input_model=EchoInput, run=run)

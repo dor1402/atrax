@@ -34,13 +34,11 @@ def _run_tool(block: ToolUseBlock, tool: Tool | None) -> ToolResultBlockParam:
     if tool is None:
         return _error_result(block, f"Unknown tool: {block.name}")
     try:
-        tool_input = tool.input_model.model_validate(block.input)
+        content = tool.run(tool.input_model.model_validate(block.input))
     except ValidationError as error:
         return _error_result(block, f"{tool.name} got invalid input: {error}")
-    try:
-        content = tool.run(tool_input)
     except ToolError as error:
-        return _error_result(block, str(error))
+        return _error_result(block, str(error) or f"{tool.name} failed")
     except Exception as error:
         return _error_result(block, f"{tool.name} failed: {type(error).__name__}: {error}")
     return {"type": "tool_result", "tool_use_id": block.id, "content": content}
