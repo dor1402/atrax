@@ -30,12 +30,7 @@ def run_bash(root: Path, *, approve: Callable[[str], bool], timeout: float) -> T
             )
         except subprocess.TimeoutExpired as error:
             raise ToolError(f"Command timed out after {timeout} seconds.") from error
-        parts = [f"exit code: {done.returncode}"]
-        if done.stdout:
-            parts.append(f"stdout:\n{done.stdout}")
-        if done.stderr:
-            parts.append(f"stderr:\n{done.stderr}")
-        return "\n".join(parts)
+        return _format_result(done)
 
     return Tool(
         name="bash",
@@ -47,3 +42,12 @@ def run_bash(root: Path, *, approve: Callable[[str], bool], timeout: float) -> T
         input_model=BashInput,
         run=run,
     )
+
+
+def _format_result(done: subprocess.CompletedProcess[str]) -> str:
+    parts = [f"exit code: {done.returncode}"]
+    if done.stdout:
+        parts.append(f"stdout:\n{done.stdout}")
+    if done.stderr:
+        parts.append(f"stderr:\n{done.stderr}")
+    return "\n".join(parts)
