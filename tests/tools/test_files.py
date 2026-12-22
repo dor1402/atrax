@@ -127,6 +127,24 @@ def test_symlink_out_of_root_is_refused(tmp_path: Path, root: Path) -> None:
     assert not (outside / "new.txt").exists()
 
 
+@pytest.mark.parametrize("path", [".git/config", "sub/.git/hooks/pre-commit", ".GIT/config"])
+def test_write_inside_git_folder_is_refused(tmp_path: Path, path: str) -> None:
+    result = call_tool(write_file(tmp_path), {"path": path, "content": "x"})
+
+    assert result["is_error"] is True
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_write_through_symlink_to_git_folder_is_refused(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / ".git")
+
+    result = call_tool(write_file(tmp_path), {"path": "link/config", "content": "x"})
+
+    assert result["is_error"] is True
+    assert list((tmp_path / ".git").iterdir()) == []
+
+
 def test_extra_input_field_is_error(tmp_path: Path) -> None:
     (tmp_path / "f.txt").write_text("x")
 

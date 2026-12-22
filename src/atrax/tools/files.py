@@ -24,6 +24,10 @@ def resolve_inside(root: Path, path: str) -> Path:
     return resolved
 
 
+def is_in_git_folder(root: Path, resolved: Path) -> bool:
+    return any(part.casefold() == ".git" for part in resolved.relative_to(root.resolve()).parts)
+
+
 def list_files(root: Path) -> Tool[ListFilesInput]:
     def run(tool_input: ListFilesInput) -> str:
         folder = resolve_inside(root, tool_input.path)
@@ -73,6 +77,8 @@ def read_file(root: Path) -> Tool[ReadFileInput]:
 def write_file(root: Path) -> Tool[WriteFileInput]:
     def run(tool_input: WriteFileInput) -> str:
         file = resolve_inside(root, tool_input.path)
+        if is_in_git_folder(root, file):
+            raise ToolError(f"Writing inside a .git folder is not allowed: {tool_input.path}")
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(tool_input.content, encoding="utf-8", newline="")
         return f"Wrote {len(tool_input.content)} characters to {tool_input.path}"
