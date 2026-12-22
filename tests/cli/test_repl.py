@@ -318,3 +318,55 @@ def test_calls_of_a_cut_off_reply_are_not_printed(
     run_session(["go"], FakeClient([reply]), tools=[echo_tool()])
 
     assert "tool: " not in capsys.readouterr().out
+
+
+def write_call_line(tool_input: dict[str, object]) -> str:
+    [block] = tool_reply([("toolu_1", "write_file", tool_input)]).content
+    return call_line(block)
+
+
+def test_path_is_shown_when_content_is_sent_first() -> None:
+    line = write_call_line({"content": "x" * 500, "path": "Makefile"})
+
+    assert "Makefile" in line
+    assert len(line) == len("tool: write_file ") + 80
+
+
+def test_long_path_is_shown_whole() -> None:
+    path = "folder/" * 20 + "Makefile"
+
+    line = write_call_line({"path": path, "content": "x" * 500})
+
+    assert path in line
+    assert "xxx" not in line
+
+
+def test_reply_text_escapes_only_control_and_direction_characters(
+    run_session: RunSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    client = FakeClient([text_reply("a\u00a0b\u3000c\u200dd\u202ee")])
+
+    run_session(["go"], client)
+
+    assert "a\u00a0b\u3000c\u200dd\\u202ee" in capsys.readouterr().out.splitlines()
+
+
+def test_reply_text_with_broken_unicode_can_be_printed(
+    run_session: RunSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reply = text_reply("")
+    reply.content[0].text = "half\ud83d"
+
+    run_session(["go"], FakeClient([reply]))
+
+    assert "half\\ud83d" in capsys.readouterr().out.splitlines()
+
+
+def test_ask_to_run_shows_invisible_characters(
+    type_lines: TypeLines, capsys: pytest.CaptureFixture[str]
+) -> None:
+    type_lines(["n"])
+
+    ask_to_run("ls\u00a0a\u200db")
+
+    assert "ls\\xa0a\\u200db" in capsys.readouterr().out.splitlines()

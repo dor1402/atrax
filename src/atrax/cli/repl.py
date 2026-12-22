@@ -2,7 +2,8 @@ import json
 import platform
 import sys
 import termios
-from collections.abc import Sequence
+import unicodedata
+from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from atrax.tools.files import list_files, read_file, write_file
 NOT_SIGNED_IN = "Not signed in. Run `ant auth login` or set ANTHROPIC_API_KEY (see README.md, Run)."
 PREVIEW_LIMIT = 80
 LONG_COMMAND_LENGTH = 200
+CONTROL_CATEGORIES = {"Cc", "Cs"}
+DIRECTION_CHANGES = {"LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"}
 
 
 def main() -> None:
@@ -97,7 +100,7 @@ def usage_line(usage: Usage) -> str:
 
 
 def ask_to_run(command: str) -> bool:
-    shown = escape_control_characters(command)
+    shown = escape_unprintable(command)
     print(shown)
     line_count = shown.count("\n") + 1
     character_count = len(shown.expandtabs())
@@ -118,24 +121,47 @@ def print_tool_result(block: ToolUseBlock, result: ToolResultBlockParam) -> None
 
 
 def call_line(block: ToolUseBlock) -> str:
-    tool_input = json.dumps(block.input, ensure_ascii=False)
-    return f"tool: {escape_control_characters(block.name)} {preview(tool_input)}"
+    return f"tool: {escape_unprintable(block.name)} {input_preview(block.input)}"
+
+
+def input_preview(tool_input: dict[str, object]) -> str:
+    if "path" not in tool_input:
+        return preview(json.dumps(tool_input, ensure_ascii=False))
+    path_only = {"path": tool_input["path"]}
+    path_part = escape_unprintable(json.dumps(path_only, ensure_ascii=False)).removesuffix("}")
+    whole = escape_unprintable(json.dumps(path_only | tool_input, ensure_ascii=False))
+    return whole[: max(PREVIEW_LIMIT, len(path_part))]
 
 
 def result_line(block: ToolUseBlock, result: ToolResultBlockParam) -> str:
     first_line = next(iter(result["content"].splitlines()), "")
     marker = "error: " if result.get("is_error") else ""
-    return f"  -> {escape_control_characters(block.name)}: {marker}{preview(first_line)}"
+    return f"  -> {escape_unprintable(block.name)}: {marker}{preview(first_line)}"
 
 
 def preview(line: str) -> str:
-    return escape_control_characters(line)[:PREVIEW_LIMIT]
+    return escape_unprintable(line)[:PREVIEW_LIMIT]
+
+
+def escape_unprintable(text: str) -> str:
+    return escape_characters(text, lambda character: not character.isprintable())
 
 
 def escape_control_characters(text: str) -> str:
+    return escape_characters(text, is_control_character)
+
+
+def is_control_character(character: str) -> bool:
+    return (
+        unicodedata.category(character) in CONTROL_CATEGORIES
+        or unicodedata.bidirectional(character) in DIRECTION_CHANGES
+    )
+
+
+def escape_characters(text: str, needs_escape: Callable[[str], bool]) -> str:
     return "".join(
-        character
-        if character.isprintable() or character in "\n\t"
-        else character.encode("unicode_escape").decode("ascii")
+        character.encode("unicode_escape").decode("ascii")
+        if character not in "\n\t" and needs_escape(character)
+        else character
         for character in text
     )
