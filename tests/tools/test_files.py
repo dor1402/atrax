@@ -2,16 +2,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from anthropic.types import ToolResultBlockParam
 
-from atrax.tools import Tool, run_tools
+from atrax.tools import Tool
 from atrax.tools.files import list_files, read_file, write_file
-from tests.fakes import tool_reply
-
-
-def _run(tool: Tool, tool_input: dict[str, object]) -> ToolResultBlockParam:
-    [result] = run_tools(tool_reply([("toolu_1", tool.name, tool_input)]).content, [tool])
-    return result
+from tests.fakes import call_tool
 
 
 @pytest.fixture
@@ -27,7 +21,7 @@ def test_list_files_sorted_with_folder_slash(tmp_path: Path) -> None:
     (tmp_path / "c.py").write_text("c")
     (tmp_path / "a" / "inner.txt").write_text("x")
 
-    result = _run(list_files(tmp_path), {})
+    result = call_tool(list_files(tmp_path), {})
 
     assert result["content"] == "a/\nb.txt\nc.py"
     assert "is_error" not in result
@@ -36,20 +30,20 @@ def test_list_files_sorted_with_folder_slash(tmp_path: Path) -> None:
 def test_list_files_empty_folder(tmp_path: Path) -> None:
     (tmp_path / "empty").mkdir()
 
-    assert _run(list_files(tmp_path), {"path": "empty"})["content"] == "(empty folder)"
+    assert call_tool(list_files(tmp_path), {"path": "empty"})["content"] == "(empty folder)"
 
 
 @pytest.mark.parametrize("path", ["missing", "file.txt"])
 def test_list_files_on_missing_or_file_is_error(tmp_path: Path, path: str) -> None:
     (tmp_path / "file.txt").write_text("x")
 
-    assert _run(list_files(tmp_path), {"path": path})["is_error"] is True
+    assert call_tool(list_files(tmp_path), {"path": path})["is_error"] is True
 
 
 def test_read_file_returns_text(tmp_path: Path) -> None:
     (tmp_path / "notes.txt").write_text("héllo\nworld", encoding="utf-8")
 
-    result = _run(read_file(tmp_path), {"path": "notes.txt"})
+    result = call_tool(read_file(tmp_path), {"path": "notes.txt"})
 
     assert result["content"] == "héllo\nworld"
     assert "is_error" not in result
@@ -58,13 +52,13 @@ def test_read_file_returns_text(tmp_path: Path) -> None:
 def test_read_file_keeps_crlf_line_endings(tmp_path: Path) -> None:
     (tmp_path / "script.bat").write_bytes(b"echo a\r\necho b\r\n")
 
-    result = _run(read_file(tmp_path), {"path": "script.bat"})
+    result = call_tool(read_file(tmp_path), {"path": "script.bat"})
 
     assert result["content"] == "echo a\r\necho b\r\n"
 
 
 def test_read_missing_file_is_error(tmp_path: Path) -> None:
-    result = _run(read_file(tmp_path), {"path": "missing.txt"})
+    result = call_tool(read_file(tmp_path), {"path": "missing.txt"})
 
     assert result["is_error"] is True
     assert "missing.txt" in result["content"]
@@ -75,13 +69,13 @@ def test_read_folder_or_non_utf8_is_error(tmp_path: Path, path: str) -> None:
     (tmp_path / "folder").mkdir()
     (tmp_path / "binary.bin").write_bytes(b"\xff\xfe\x00")
 
-    result = _run(read_file(tmp_path), {"path": path})
+    result = call_tool(read_file(tmp_path), {"path": path})
 
     assert result["is_error"] is True
 
 
 def test_write_file_creates_parent_folders(tmp_path: Path) -> None:
-    result = _run(write_file(tmp_path), {"path": "a/b/c.txt", "content": "héllo"})
+    result = call_tool(write_file(tmp_path), {"path": "a/b/c.txt", "content": "héllo"})
 
     assert (tmp_path / "a" / "b" / "c.txt").read_text(encoding="utf-8") == "héllo"
     assert result["content"] == "Wrote 5 characters to a/b/c.txt"
@@ -91,7 +85,7 @@ def test_write_file_creates_parent_folders(tmp_path: Path) -> None:
 def test_write_file_overwrites(tmp_path: Path) -> None:
     (tmp_path / "f.txt").write_text("old content")
 
-    _run(write_file(tmp_path), {"path": "f.txt", "content": "new"})
+    call_tool(write_file(tmp_path), {"path": "f.txt", "content": "new"})
 
     assert (tmp_path / "f.txt").read_text() == "new"
 
@@ -110,7 +104,7 @@ def test_path_outside_root_is_refused(
     path = "../x" if outside == "relative" else str(target)
     tool_input = {"path": path, "content": "pwned"} if factory is write_file else {"path": path}
 
-    result = _run(factory(root), tool_input)
+    result = call_tool(factory(root), tool_input)
 
     assert result["is_error"] is True
     assert "hidden" not in result["content"]
@@ -124,8 +118,8 @@ def test_symlink_out_of_root_is_refused(tmp_path: Path, root: Path) -> None:
     (outside / "secret.txt").write_text("hidden contents")
     (root / "link").symlink_to(outside)
 
-    read = _run(read_file(root), {"path": "link/secret.txt"})
-    write = _run(write_file(root), {"path": "link/new.txt", "content": "x"})
+    read = call_tool(read_file(root), {"path": "link/secret.txt"})
+    write = call_tool(write_file(root), {"path": "link/new.txt", "content": "x"})
 
     assert read["is_error"] is True
     assert "hidden contents" not in read["content"]
@@ -136,7 +130,7 @@ def test_symlink_out_of_root_is_refused(tmp_path: Path, root: Path) -> None:
 def test_extra_input_field_is_error(tmp_path: Path) -> None:
     (tmp_path / "f.txt").write_text("x")
 
-    result = _run(read_file(tmp_path), {"path": "f.txt", "limit": 10})
+    result = call_tool(read_file(tmp_path), {"path": "f.txt", "limit": 10})
 
     assert result["is_error"] is True
     assert read_file(tmp_path).input_model.model_json_schema()["additionalProperties"] is False

@@ -1,9 +1,10 @@
-from pydantic import BaseModel
+from anthropic.types import ToolResultBlockParam
 
-from atrax.tools import Tool
+from atrax.tools import Tool, ToolInput, run_tools
+from tests.fakes.replies import tool_reply
 
 
-class EchoInput(BaseModel):
+class EchoInput(ToolInput):
     text: str
 
 
@@ -21,3 +22,9 @@ def failing_tool(error: Exception) -> Tool[EchoInput]:
         raise error
 
     return Tool(name="explode", description="Always fails.", input_model=EchoInput, run=run)
+
+
+def call_tool(tool: Tool, tool_input: dict[str, object]) -> ToolResultBlockParam:
+    reply = tool_reply([("toolu_1", tool.name, tool_input)])
+    [result] = run_tools(reply.content, [tool])
+    return result

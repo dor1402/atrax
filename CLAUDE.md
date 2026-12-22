@@ -44,6 +44,9 @@ new reader, and not when this file, ruff or CI already enforce it.
    function has at most 8 branches (ruff `PLR0912`). Split a module before it reaches the cap.
 8. **Every test must be able to fail on a change to our own code.** Do not test the standard
    library or the SDK, and do not pin wording.
+9. **Share setup that is truly the same.** When tests repeat the same setup, move it to a
+   fixture in that file, or to `tests/fakes/` when several files need it. Agents copy what they
+   find, so clean up small repeats in the PR that adds them.
 
 ## Checks
 

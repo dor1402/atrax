@@ -29,6 +29,11 @@ def run(
     )
 
 
+def echo_and_shout() -> tuple[Message, list[Tool]]:
+    reply = tool_reply([("toolu_1", "echo", {"text": "a"}), ("toolu_2", "shout", {"text": "b"})])
+    return reply, [echo_tool(), echo_tool("shout")]
+
+
 def test_end_turn_returns_after_one_call() -> None:
     answer = text_reply("hi")
     client = FakeClient([answer])
@@ -81,14 +86,10 @@ def test_on_turn_called_once_per_reply() -> None:
 
 
 def test_parallel_tools_results_in_one_message() -> None:
-    client = FakeClient(
-        [
-            tool_reply([("toolu_1", "echo", {"text": "a"}), ("toolu_2", "shout", {"text": "b"})]),
-            text_reply("done"),
-        ]
-    )
+    reply, tools = echo_and_shout()
+    client = FakeClient([reply, text_reply("done")])
 
-    run(client, [], [echo_tool(), echo_tool("shout")])
+    run(client, [], tools)
 
     second_messages = client.requests[1]["messages"]
     assert second_messages[-1] == {
@@ -101,20 +102,20 @@ def test_parallel_tools_results_in_one_message() -> None:
 
 
 def test_on_tool_result_called_per_tool_in_order() -> None:
-    first = tool_reply([("toolu_1", "echo", {"text": "a"}), ("toolu_2", "shout", {"text": "b"})])
+    reply, tools = echo_and_shout()
     seen: list[tuple[ToolUseBlock, ToolResultBlockParam]] = []
 
     run(
-        FakeClient([first, text_reply("done")]),
+        FakeClient([reply, text_reply("done")]),
         [],
-        [echo_tool(), echo_tool("shout")],
+        tools,
         on_tool_result=lambda block, result: seen.append((block, result)),
     )
 
     assert seen == [
-        (first.content[0], {"type": "tool_result", "tool_use_id": "toolu_1", "content": "echo: a"}),
+        (reply.content[0], {"type": "tool_result", "tool_use_id": "toolu_1", "content": "echo: a"}),
         (
-            first.content[1],
+            reply.content[1],
             {"type": "tool_result", "tool_use_id": "toolu_2", "content": "shout: b"},
         ),
     ]
