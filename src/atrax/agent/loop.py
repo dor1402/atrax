@@ -6,7 +6,7 @@ import anthropic
 from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock
 
 from atrax.agent.settings import Settings
-from atrax.tools import Tool, run_tools, tool_param
+from atrax.tools import Tool, error_result, run_tools, tool_param
 
 
 class EndReason(StrEnum):
@@ -46,22 +46,14 @@ def run_prompt(
         blocks = [block for block in reply.content if block.type == "tool_use"]
         if reply.stop_reason != "tool_use":
             if blocks:
-                messages.append({"role": "user", "content": cut_off_results(blocks)})
+                results = [
+                    error_result(block, f"{block.name} was not run because the reply was cut off.")
+                    for block in blocks
+                ]
+                messages.append({"role": "user", "content": results})
             return PromptResult(reply, EndReason.ANSWERED)
         results = run_tools(blocks, tools)
         messages.append({"role": "user", "content": results})
         for block, result in zip(blocks, results, strict=True):
             on_tool_result(block, result)
     return PromptResult(reply, EndReason.TURN_CAP)
-
-
-def cut_off_results(blocks: Sequence[ToolUseBlock]) -> list[ToolResultBlockParam]:
-    return [
-        {
-            "type": "tool_result",
-            "tool_use_id": block.id,
-            "content": f"{block.name} was not run because the reply was cut off.",
-            "is_error": True,
-        }
-        for block in blocks
-    ]

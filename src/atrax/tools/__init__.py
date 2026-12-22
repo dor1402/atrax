@@ -36,13 +36,13 @@ def run_tools(blocks: Sequence[ToolUseBlock], tools: Sequence[Tool]) -> list[Too
 
 def _run_tool(block: ToolUseBlock, tool: Tool | None) -> ToolResultBlockParam:
     if tool is None:
-        return _error_result(block, f"Unknown tool: {block.name}")
+        return error_result(block, f"Unknown tool: {block.name}")
     try:
         content = tool.run(_checked_input(tool, block.input))
     except ToolError as error:
-        return _error_result(block, str(error) or f"{tool.name} failed")
+        return error_result(block, str(error) or f"{tool.name} failed")
     except Exception as error:
-        return _error_result(block, f"{tool.name} failed: {type(error).__name__}: {error}")
+        return error_result(block, f"{tool.name} failed: {type(error).__name__}: {error}")
     return {"type": "tool_result", "tool_use_id": block.id, "content": content}
 
 
@@ -53,5 +53,5 @@ def _checked_input[InputT: ToolInput](tool: Tool[InputT], raw: object) -> InputT
         raise ToolError(f"{tool.name} got invalid input: {error}") from error
 
 
-def _error_result(block: ToolUseBlock, content: str) -> ToolResultBlockParam:
+def error_result(block: ToolUseBlock, content: str) -> ToolResultBlockParam:
     return {"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": True}
