@@ -14,6 +14,13 @@ def _run(tool: Tool, tool_input: dict[str, object]) -> ToolResultBlockParam:
     return result
 
 
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    folder = tmp_path / "root"
+    folder.mkdir()
+    return folder
+
+
 def test_list_files_sorted_with_folder_slash(tmp_path: Path) -> None:
     (tmp_path / "b.txt").write_text("b")
     (tmp_path / "a").mkdir()
@@ -92,10 +99,8 @@ def test_write_file_overwrites(tmp_path: Path) -> None:
 @pytest.mark.parametrize("factory", [list_files, read_file, write_file])
 @pytest.mark.parametrize("outside", ["relative", "absolute"])
 def test_path_outside_root_is_refused(
-    tmp_path: Path, factory: Callable[[Path], Tool], outside: str
+    tmp_path: Path, root: Path, factory: Callable[[Path], Tool], outside: str
 ) -> None:
-    root = tmp_path / "root"
-    root.mkdir()
     target = tmp_path / "x"
     if factory is list_files:
         target.mkdir()
@@ -113,9 +118,7 @@ def test_path_outside_root_is_refused(
         assert target.read_text() == "hidden contents"
 
 
-def test_symlink_out_of_root_is_refused(tmp_path: Path) -> None:
-    root = tmp_path / "root"
-    root.mkdir()
+def test_symlink_out_of_root_is_refused(tmp_path: Path, root: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.txt").write_text("hidden contents")
