@@ -43,11 +43,25 @@ def run_prompt(
         )
         messages.append({"role": "assistant", "content": reply.content})
         on_turn(reply)
-        if reply.stop_reason != "tool_use":
-            return PromptResult(reply, EndReason.ANSWERED)
         blocks = [block for block in reply.content if block.type == "tool_use"]
+        if reply.stop_reason != "tool_use":
+            if blocks:
+                messages.append({"role": "user", "content": cut_off_results(blocks)})
+            return PromptResult(reply, EndReason.ANSWERED)
         results = run_tools(blocks, tools)
         messages.append({"role": "user", "content": results})
         for block, result in zip(blocks, results, strict=True):
             on_tool_result(block, result)
     return PromptResult(reply, EndReason.TURN_CAP)
+
+
+def cut_off_results(blocks: Sequence[ToolUseBlock]) -> list[ToolResultBlockParam]:
+    return [
+        {
+            "type": "tool_result",
+            "tool_use_id": block.id,
+            "content": f"{block.name} was not run because the reply was cut off.",
+            "is_error": True,
+        }
+        for block in blocks
+    ]

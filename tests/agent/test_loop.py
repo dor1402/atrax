@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock
 
@@ -189,3 +191,30 @@ def test_failing_on_tool_result_keeps_tool_results_in_history() -> None:
         "role": "user",
         "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "echo: a"}],
     }
+
+
+def test_cut_off_tool_calls_get_error_results_and_do_not_run() -> None:
+    reply = tool_reply(
+        [("toolu_1", "echo", {"text": "a"}), ("toolu_2", "echo", {"text": "b"})],
+        stop_reason="max_tokens",
+    )
+    ran: list[EchoInput] = []
+    tool = replace(echo_tool(), run=lambda tool_input: ran.append(tool_input) or "ran")
+    reported: list[ToolResultBlockParam] = []
+    messages: list[MessageParam] = []
+
+    result = run(
+        FakeClient([reply]),
+        messages,
+        [tool],
+        on_tool_result=lambda block, tool_result: reported.append(tool_result),
+    )
+
+    assert result.reply is reply
+    assert ran == []
+    assert reported == []
+    assert messages[-1]["role"] == "user"
+    assert [
+        (tool_result["tool_use_id"], tool_result["is_error"])
+        for tool_result in messages[-1]["content"]
+    ] == [("toolu_1", True), ("toolu_2", True)]
