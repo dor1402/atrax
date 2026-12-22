@@ -1,5 +1,7 @@
 import json
 import platform
+import sys
+import termios
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -16,6 +18,7 @@ from atrax.tools.files import list_files, read_file, write_file
 
 NOT_SIGNED_IN = "Not signed in. Run `ant auth login` or set ANTHROPIC_API_KEY (see README.md, Run)."
 PREVIEW_LIMIT = 80
+LONG_COMMAND_LENGTH = 200
 
 
 def main() -> None:
@@ -82,6 +85,11 @@ def print_turn(reply: Message) -> None:
     text = "".join(block.text for block in reply.content if block.type == "text")
     if text:
         print(escape_control_characters(text))
+    if reply.stop_reason != "tool_use":
+        return
+    for block in reply.content:
+        if block.type == "tool_use":
+            print(call_line(block))
 
 
 def usage_line(usage: Usage) -> str:
@@ -89,10 +97,14 @@ def usage_line(usage: Usage) -> str:
 
 
 def ask_to_run(command: str) -> bool:
-    print(escape_control_characters(command))
-    line_count = command.count("\n") + 1
-    if line_count > 1:
-        print(f"({line_count} lines)")
+    shown = escape_control_characters(command)
+    print(shown)
+    line_count = shown.count("\n") + 1
+    character_count = len(shown.expandtabs())
+    if line_count > 1 or character_count > LONG_COMMAND_LENGTH:
+        print(f"(lines: {line_count}, characters: {character_count})")
+    if sys.stdin.isatty():
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
     try:
         reply = input("Run it? [y/N] ")
     except EOFError:
@@ -102,17 +114,18 @@ def ask_to_run(command: str) -> bool:
 
 
 def print_tool_result(block: ToolUseBlock, result: ToolResultBlockParam) -> None:
-    print(*tool_lines(block, result), sep="\n")
+    print(result_line(block, result))
 
 
-def tool_lines(block: ToolUseBlock, result: ToolResultBlockParam) -> list[str]:
+def call_line(block: ToolUseBlock) -> str:
     tool_input = json.dumps(block.input, ensure_ascii=False)
+    return f"tool: {escape_control_characters(block.name)} {preview(tool_input)}"
+
+
+def result_line(block: ToolUseBlock, result: ToolResultBlockParam) -> str:
     first_line = next(iter(result["content"].splitlines()), "")
     marker = "error: " if result.get("is_error") else ""
-    return [
-        f"tool: {escape_control_characters(block.name)} {preview(tool_input)}",
-        f"  -> {marker}{preview(first_line)}",
-    ]
+    return f"  -> {escape_control_characters(block.name)}: {marker}{preview(first_line)}"
 
 
 def preview(line: str) -> str:
