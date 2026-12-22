@@ -2,14 +2,10 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
-
-from atrax.tools import Tool, ToolError
+from atrax.tools import Tool, ToolError, ToolInput
 
 
-class BashInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class BashInput(ToolInput):
     command: str
 
 

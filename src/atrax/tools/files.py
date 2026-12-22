@@ -1,25 +1,17 @@
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
-
-from atrax.tools import Tool, ToolError
+from atrax.tools import Tool, ToolError, ToolInput
 
 
-class ListFilesInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class ListFilesInput(ToolInput):
     path: str = "."
 
 
-class ReadFileInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class ReadFileInput(ToolInput):
     path: str
 
 
-class WriteFileInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class WriteFileInput(ToolInput):
     path: str
     content: str
 

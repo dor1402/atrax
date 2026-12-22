@@ -2,15 +2,19 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from anthropic.types import ToolParam, ToolResultBlockParam, ToolUseBlock
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 
 class ToolError(Exception):
     pass
 
 
+class ToolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
 @dataclass(frozen=True)
-class Tool[InputT: BaseModel]:
+class Tool[InputT: ToolInput]:
     name: str
     description: str
     input_model: type[InputT]
@@ -42,7 +46,7 @@ def _run_tool(block: ToolUseBlock, tool: Tool | None) -> ToolResultBlockParam:
     return {"type": "tool_result", "tool_use_id": block.id, "content": content}
 
 
-def _checked_input[InputT: BaseModel](tool: Tool[InputT], raw: object) -> InputT:
+def _checked_input[InputT: ToolInput](tool: Tool[InputT], raw: object) -> InputT:
     try:
         return tool.input_model.model_validate(raw, extra="forbid")
     except ValidationError as error:

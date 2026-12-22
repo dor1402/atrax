@@ -6,9 +6,10 @@ For `src/atrax/tools/`: the tool contract and the tools.
 
 Since 2026-12-21.
 
-- **Decision:** each `Tool` declares its input as a pydantic `BaseModel`. `tool_param` sends
-  the model's JSON schema to the API, and `run_tools` checks the model's input against it
-  before `run` is called. `run` gets the checked model, not a raw dict.
+- **Decision:** each `Tool` declares its input as a `ToolInput`, a pydantic model that refuses
+  unknown fields. `tool_param` sends the model's JSON schema to the API, and `run_tools` checks
+  the model's input against it before `run` is called. `run` gets the checked model, not a raw
+  dict.
 - **Why:** nobody hand-writes JSON Schema, and every tool gets typed, checked input. pydantic
   already comes with `anthropic`, so the direct dependency installs nothing new.
 
