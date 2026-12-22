@@ -1,4 +1,5 @@
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Protocol
 
 import anthropic
@@ -7,6 +8,7 @@ import pytest
 from atrax.agent.settings import Settings
 from atrax.cli.repl import ask_to_run, repl, tool_lines, usage_line
 from atrax.tools import Tool
+from atrax.tools.bash import run_bash
 from tests.fakes import FakeClient, call_tool, echo_tool, text_reply, tool_reply
 
 TypeLines = Callable[[list[str]], None]
@@ -224,3 +226,27 @@ def test_ask_to_run_shows_control_characters(
     assert "rm -rf stuff\\r\\x1b[2Kls\n\techo " + "x" * 500 in out
     assert "\r" not in out
     assert "\x1b" not in out
+
+
+def test_text_before_a_tool_call_prints_before_the_command(
+    run_session: RunSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    reply = tool_reply([("toolu_1", "bash", {"command": "rm -rf build"})])
+    reply.content = [*text_reply("I will delete the build folder").content, *reply.content]
+    client = FakeClient([reply, text_reply("done")])
+
+    run_session(["go", "n"], client, tools=[run_bash(tmp_path, approve=ask_to_run, timeout=5)])
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines.index("I will delete the build folder") < lines.index("rm -rf build")
+    assert lines.count("done") == 1
+
+
+def test_ask_to_run_counts_lines_of_a_long_command(
+    type_lines: TypeLines, capsys: pytest.CaptureFixture[str]
+) -> None:
+    type_lines(["n"])
+
+    ask_to_run("rm -rf stuff" + "\n" * 200 + "ls")
+
+    assert "201" in capsys.readouterr().out.splitlines()[-1]

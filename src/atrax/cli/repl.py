@@ -67,21 +67,21 @@ def answer(
             settings=settings,
             system=system,
             tools=tools,
-            on_turn=print_usage,
+            on_turn=print_turn,
             on_tool_result=print_tool_result,
         )
     except anthropic.APIError as error:
         print(f"Error: {error.message}")
         return
-    text = "".join(block.text for block in result.reply.content if block.type == "text")
-    if text:
-        print(text)
     if result.end is EndReason.TURN_CAP:
         print(f"Stopped after {settings.max_turns} turns.")
 
 
-def print_usage(reply: Message) -> None:
+def print_turn(reply: Message) -> None:
     print(usage_line(reply.usage))
+    text = "".join(block.text for block in reply.content if block.type == "text")
+    if text:
+        print(text)
 
 
 def usage_line(usage: Usage) -> str:
@@ -90,6 +90,9 @@ def usage_line(usage: Usage) -> str:
 
 def ask_to_run(command: str) -> bool:
     print(escape_control_characters(command))
+    line_count = command.count("\n") + 1
+    if line_count > 1:
+        print(f"({line_count} lines)")
     try:
         reply = input("Run it? [y/N] ")
     except EOFError:
