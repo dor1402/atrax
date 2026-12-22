@@ -26,6 +26,9 @@ uv run atrax
 Type a prompt at `> `. After each turn it prints the tokens that turn used. Type `/exit` or press
 Ctrl-D to leave.
 
+Atrax can read and write files in the folder it runs in, without asking. It asks before every
+shell command: type `y` to run it, or press Enter to decline.
+
 ## Develop
 
 Needs [uv](https://docs.astral.sh/uv/). These four commands are the checks CI runs:

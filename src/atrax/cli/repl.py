@@ -1,25 +1,39 @@
+import json
 import platform
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
 import anthropic
-from anthropic.types import Message, MessageParam, Usage
+from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUseBlock, Usage
 
 from atrax.agent.loop import EndReason, run_prompt
 from atrax.agent.prompt import system_prompt
 from atrax.agent.settings import Settings
+from atrax.tools import Tool
+from atrax.tools.bash import run_bash
+from atrax.tools.files import list_files, read_file, write_file
 
 NOT_SIGNED_IN = "Not signed in. Run `ant auth login` or set ANTHROPIC_API_KEY (see README.md, Run)."
+PREVIEW_LIMIT = 80
 
 
 def main() -> None:
-    system = system_prompt(
-        cwd=Path.cwd(), os_name=platform.platform(terse=True), today=date.today()
-    )
-    repl(anthropic.Anthropic(), settings=Settings(), system=system)
+    root = Path.cwd()
+    settings = Settings()
+    system = system_prompt(cwd=root, os_name=platform.platform(terse=True), today=date.today())
+    tools = [
+        list_files(root),
+        read_file(root),
+        write_file(root),
+        run_bash(root, approve=ask_to_run, timeout=settings.bash_timeout),
+    ]
+    repl(anthropic.Anthropic(), settings=settings, system=system, tools=tools)
 
 
-def repl(client: anthropic.Anthropic, *, settings: Settings, system: str) -> None:
+def repl(
+    client: anthropic.Anthropic, *, settings: Settings, system: str, tools: Sequence[Tool]
+) -> None:
     messages: list[MessageParam] = []
     while True:
         try:
@@ -30,7 +44,7 @@ def repl(client: anthropic.Anthropic, *, settings: Settings, system: str) -> Non
         if line == "/exit":
             return
         if line:
-            answer(client, messages, line, settings=settings, system=system)
+            answer(client, messages, line, settings=settings, system=system, tools=tools)
 
 
 def answer(
@@ -40,6 +54,7 @@ def answer(
     *,
     settings: Settings,
     system: str,
+    tools: Sequence[Tool],
 ) -> None:
     if not (client.api_key or client.auth_token or client.credentials):
         print(f"Error: {NOT_SIGNED_IN}")
@@ -51,9 +66,9 @@ def answer(
             prompt,
             settings=settings,
             system=system,
-            tools=[],
+            tools=tools,
             on_turn=print_usage,
-            on_tool_result=lambda block, result: None,
+            on_tool_result=print_tool_result,
         )
     except anthropic.APIError as error:
         print(f"Error: {error.message}")
@@ -71,3 +86,40 @@ def print_usage(reply: Message) -> None:
 
 def usage_line(usage: Usage) -> str:
     return f"tokens: {usage.input_tokens:,} in, {usage.output_tokens:,} out"
+
+
+def ask_to_run(command: str) -> bool:
+    print(escape_control_characters(command))
+    try:
+        reply = input("Run it? [y/N] ")
+    except EOFError:
+        print()
+        return False
+    return reply.lower() in ("y", "yes")
+
+
+def print_tool_result(block: ToolUseBlock, result: ToolResultBlockParam) -> None:
+    print(*tool_lines(block, result), sep="\n")
+
+
+def tool_lines(block: ToolUseBlock, result: ToolResultBlockParam) -> list[str]:
+    tool_input = json.dumps(block.input, ensure_ascii=False)
+    first_line = next(iter(result["content"].splitlines()), "")
+    marker = "error: " if result.get("is_error") else ""
+    return [
+        f"tool: {escape_control_characters(block.name)} {preview(tool_input)}",
+        f"  -> {marker}{preview(first_line)}",
+    ]
+
+
+def preview(line: str) -> str:
+    return escape_control_characters(line)[:PREVIEW_LIMIT]
+
+
+def escape_control_characters(text: str) -> str:
+    return "".join(
+        character
+        if character.isprintable() or character in "\n\t"
+        else character.encode("unicode_escape").decode("ascii")
+        for character in text
+    )
