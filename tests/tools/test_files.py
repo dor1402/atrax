@@ -145,6 +145,25 @@ def test_write_through_symlink_to_git_folder_is_refused(tmp_path: Path) -> None:
     assert list((tmp_path / ".git").iterdir()) == []
 
 
+def test_write_through_symlinked_git_folder_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "gitdata").mkdir()
+    (tmp_path / ".git").symlink_to(tmp_path / "gitdata")
+
+    result = call_tool(write_file(tmp_path), {"path": ".git/config", "content": "x"})
+
+    assert result["is_error"] is True
+    assert list((tmp_path / "gitdata").iterdir()) == []
+
+
+def test_write_by_absolute_path_works_when_root_is_below_a_git_folder(tmp_path: Path) -> None:
+    root = tmp_path / ".git" / "root"
+    root.mkdir(parents=True)
+
+    call_tool(write_file(root), {"path": str(root / "f.txt"), "content": "x"})
+
+    assert (root / "f.txt").read_text() == "x"
+
+
 def test_extra_input_field_is_error(tmp_path: Path) -> None:
     (tmp_path / "f.txt").write_text("x")
 
