@@ -1,4 +1,4 @@
-from pydantic import ValidationError, field_validator
+from pydantic import BaseModel, ValidationError, field_validator
 
 from atrax.tools import Tool, ToolError, ToolInput, run_tools, tool_param
 from tests.fakes import EchoInput, call_tool, echo_tool, failing_tool, tool_reply
@@ -36,16 +36,16 @@ def test_run_tools_unknown_tool_is_error_result() -> None:
     ]
 
 
-def _recording_tool(calls: list[EchoInput]) -> Tool[EchoInput]:
-    def run(tool_input: EchoInput) -> str:
+def _recording_tool(calls: list[BaseModel], input_model: type[BaseModel] = EchoInput) -> Tool:
+    def run(tool_input: BaseModel) -> str:
         calls.append(tool_input)
         return "ran"
 
-    return Tool(name="echo", description="Echo.", input_model=EchoInput, run=run)
+    return Tool(name="echo", description="Echo.", input_model=input_model, run=run)
 
 
 def test_invalid_input_is_error_and_run_not_called() -> None:
-    calls: list[EchoInput] = []
+    calls: list[BaseModel] = []
 
     result = call_tool(_recording_tool(calls), {"wrong": 1})
 
@@ -99,10 +99,14 @@ def test_unexpected_error_in_input_check_becomes_error_result() -> None:
     assert "AttributeError" in result["content"]
 
 
-def test_unknown_field_is_error_and_run_not_called() -> None:
-    calls: list[EchoInput] = []
+class InputWithoutToolInput(BaseModel):
+    text: str
 
-    result = call_tool(_recording_tool(calls), {"text": "a", "limt": 1})
+
+def test_unknown_field_is_error_and_run_not_called() -> None:
+    calls: list[BaseModel] = []
+
+    result = call_tool(_recording_tool(calls, InputWithoutToolInput), {"text": "a", "limt": 1})
 
     assert result["is_error"] is True
     assert "limt" in result["content"]
