@@ -81,7 +81,7 @@ def print_turn(reply: Message) -> None:
     print(usage_line(reply.usage))
     text = "".join(block.text for block in reply.content if block.type == "text")
     if text:
-        print(text)
+        print(escape_control_characters(text))
 
 
 def usage_line(usage: Usage) -> str:

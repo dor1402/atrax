@@ -250,3 +250,13 @@ def test_ask_to_run_counts_lines_of_a_long_command(
     ask_to_run("rm -rf stuff" + "\n" * 200 + "ls")
 
     assert "201" in capsys.readouterr().out.splitlines()[-1]
+
+
+def test_reply_text_shows_control_characters(
+    run_session: RunSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    client = FakeClient([text_reply("before\x1b[8mafter")])
+
+    run_session(["go"], client)
+
+    assert "before\\x1b[8mafter" in capsys.readouterr().out.splitlines()
