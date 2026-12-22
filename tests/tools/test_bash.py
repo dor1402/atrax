@@ -5,9 +5,8 @@ from pathlib import Path
 import pytest
 from anthropic.types import ToolResultBlockParam
 
-from atrax.tools import run_tools
 from atrax.tools.bash import run_bash
-from tests.fakes import tool_reply
+from tests.fakes import call_tool
 
 
 def _run(
@@ -17,10 +16,7 @@ def _run(
     approve: Callable[[str], bool] = lambda _: True,
     timeout: float = 5,
 ) -> ToolResultBlockParam:
-    tool = run_bash(root, approve=approve, timeout=timeout)
-    reply = tool_reply([("toolu_1", tool.name, {"command": command})])
-    [result] = run_tools(reply.content, [tool])
-    return result
+    return call_tool(run_bash(root, approve=approve, timeout=timeout), {"command": command})
 
 
 def test_runs_in_root(tmp_path: Path) -> None:
