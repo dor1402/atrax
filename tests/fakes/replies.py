@@ -18,6 +18,7 @@ def text_reply(
 def tool_reply(
     calls: list[tuple[str, str, dict[str, object]]],
     *,
+    stop_reason: StopReason = "tool_use",
     input_tokens: int = 10,
     output_tokens: int = 5,
 ) -> Message:
@@ -25,7 +26,7 @@ def tool_reply(
         {"type": "tool_use", "id": tool_use_id, "name": name, "input": tool_input}
         for tool_use_id, name, tool_input in calls
     ]
-    return _reply(content, "tool_use", input_tokens, output_tokens)
+    return _reply(content, stop_reason, input_tokens, output_tokens)
 
 
 def _reply(

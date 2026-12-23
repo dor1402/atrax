@@ -13,12 +13,12 @@ The code has three layers, one folder each:
 |---|---|---|
 | `src/atrax/cli/` | Talks to the user | `repl.py`: the `atrax` command and the REPL. Later: display, slash commands, flags |
 | `src/atrax/agent/` | Builds and runs the conversation | `loop.py`: the core loop. `settings.py`: the model settings, `Settings`. `prompt.py`: the system prompt. Later: sessions, compaction, subagents |
-| `src/atrax/tools/` | What the model can do | `__init__.py`: the tool contract (`Tool`, `tool_param`, `run_tools`). One module per tool or family of tools beside it, like `files.py` or `bash.py` |
+| `src/atrax/tools/` | What the model can do | `__init__.py`: the tool contract (`Tool`, `ToolInput`, `tool_param`, `run_tools`). One module per tool or family of tools beside it, like `files.py` or `bash.py` |
 
 | Path | Holds |
 |---|---|
 | `tests/<layer>/test_<module>.py` | Tests for `src/atrax/<layer>/<module>.py` |
-| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`, fake tools in `tools.py`. Tests import them from `tests.fakes` |
+| `tests/fakes/` | Test doubles: `FakeClient` in `client.py`, the reply builders in `replies.py`, fake tools and `call_tool` in `tools.py`. Tests import them from `tests.fakes` |
 | `docs/decisions/<layer>.md` | That layer's design decisions, with the reason for each. Read the file for the layer you change before you change it |
 
 A new module goes in the folder of its layer. An area that fits no layer, like permissions or

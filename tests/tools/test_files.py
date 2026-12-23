@@ -127,6 +127,43 @@ def test_symlink_out_of_root_is_refused(tmp_path: Path, root: Path) -> None:
     assert not (outside / "new.txt").exists()
 
 
+@pytest.mark.parametrize("path", [".git/config", "sub/.git/hooks/pre-commit", ".GIT/config"])
+def test_write_inside_git_folder_is_refused(tmp_path: Path, path: str) -> None:
+    result = call_tool(write_file(tmp_path), {"path": path, "content": "x"})
+
+    assert result["is_error"] is True
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_write_through_symlink_to_git_folder_is_refused(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / ".git")
+
+    result = call_tool(write_file(tmp_path), {"path": "link/config", "content": "x"})
+
+    assert result["is_error"] is True
+    assert list((tmp_path / ".git").iterdir()) == []
+
+
+def test_write_through_symlinked_git_folder_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "gitdata").mkdir()
+    (tmp_path / ".git").symlink_to(tmp_path / "gitdata")
+
+    result = call_tool(write_file(tmp_path), {"path": ".git/config", "content": "x"})
+
+    assert result["is_error"] is True
+    assert list((tmp_path / "gitdata").iterdir()) == []
+
+
+def test_write_by_absolute_path_works_when_root_is_below_a_git_folder(tmp_path: Path) -> None:
+    root = tmp_path / ".git" / "root"
+    root.mkdir(parents=True)
+
+    call_tool(write_file(root), {"path": str(root / "f.txt"), "content": "x"})
+
+    assert (root / "f.txt").read_text() == "x"
+
+
 def test_extra_input_field_is_error(tmp_path: Path) -> None:
     (tmp_path / "f.txt").write_text("x")
 

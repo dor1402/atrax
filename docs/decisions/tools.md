@@ -30,7 +30,8 @@ Since 2026-12-21.
 
 - **Decision:** every file tool resolves its path against the working folder that `cli` passes
   in, follows symlinks, and refuses any path that ends up outside that folder, with an
-  `is_error` result.
+  `is_error` result. `write_file` also refuses anything inside a `.git` folder.
 - **Why:** the model writes the paths, so they are untrusted. Without the check, `read_file`
   and `write_file` could reach any file the user can, with no approval step. `run_bash` is not
-  limited this way: it asks the user before every command instead.
+  limited this way: it asks the user before every command instead. Files in `.git` can make a
+  later, harmless-looking git command run hidden code.
