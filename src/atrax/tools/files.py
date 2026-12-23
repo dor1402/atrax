@@ -34,6 +34,8 @@ def is_in_git_folder(root: Path, path: Path) -> bool:
 def list_files(root: Path) -> Tool[ListFilesInput]:
     def run(tool_input: ListFilesInput) -> str:
         folder = resolve_inside(root, tool_input.path)
+        if not folder.exists():
+            raise ToolError(f"No such folder: {tool_input.path}")
         if not folder.is_dir():
             raise ToolError(f"Not a folder: {tool_input.path}")
         entries = sorted(
@@ -57,6 +59,8 @@ def list_files(root: Path) -> Tool[ListFilesInput]:
 def read_file(root: Path) -> Tool[ReadFileInput]:
     def run(tool_input: ReadFileInput) -> str:
         file = resolve_inside(root, tool_input.path)
+        if file.is_dir():
+            raise ToolError(f"Is a folder, not a file: {tool_input.path}")
         if not file.is_file():
             raise ToolError(f"No such file: {tool_input.path}")
         try:
@@ -82,6 +86,8 @@ def write_file(root: Path) -> Tool[WriteFileInput]:
         file = resolve_inside(root, tool_input.path)
         if is_in_git_folder(root, file) or is_in_git_folder(root, root / tool_input.path):
             raise ToolError(f"Writing inside a .git folder is not allowed: {tool_input.path}")
+        if file.is_dir():
+            raise ToolError(f"Is a folder, not a file: {tool_input.path}")
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(tool_input.content, encoding="utf-8", newline="")
         return f"Wrote {len(tool_input.content)} characters to {tool_input.path}"

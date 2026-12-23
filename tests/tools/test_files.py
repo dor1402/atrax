@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from atrax.tools import Tool
-from atrax.tools.files import list_files, read_file, write_file
+from atrax.tools import Tool, ToolError
+from atrax.tools.files import WriteFileInput, list_files, read_file, write_file
 from tests.fakes import call_tool
 
 
@@ -13,6 +13,12 @@ def root(tmp_path: Path) -> Path:
     folder = tmp_path / "root"
     folder.mkdir()
     return folder
+
+
+def error_without_path(tool: Tool, tool_input: dict[str, object]) -> str:
+    result = call_tool(tool, tool_input)
+    assert result["is_error"] is True
+    return result["content"].replace(str(tool_input["path"]), "")
 
 
 def test_list_files_sorted_with_folder_slash(tmp_path: Path) -> None:
@@ -33,11 +39,15 @@ def test_list_files_empty_folder(tmp_path: Path) -> None:
     assert call_tool(list_files(tmp_path), {"path": "empty"})["content"] == "(empty folder)"
 
 
-@pytest.mark.parametrize("path", ["missing", "file.txt"])
-def test_list_files_on_missing_or_file_is_error(tmp_path: Path, path: str) -> None:
-    (tmp_path / "file.txt").write_text("x")
+def test_list_files_tells_a_file_from_a_missing_folder(root: Path) -> None:
+    (root / "notes.txt").write_text("x")
 
-    assert call_tool(list_files(tmp_path), {"path": path})["is_error"] is True
+    errors = [
+        error_without_path(list_files(root), {"path": path})
+        for path in ["notes.txt", "missing.txt", "../outside"]
+    ]
+
+    assert len(set(errors)) == 3
 
 
 def test_read_file_returns_text(tmp_path: Path) -> None:
@@ -64,14 +74,16 @@ def test_read_missing_file_is_error(tmp_path: Path) -> None:
     assert "missing.txt" in result["content"]
 
 
-@pytest.mark.parametrize("path", ["folder", "binary.bin"])
-def test_read_folder_or_non_utf8_is_error(tmp_path: Path, path: str) -> None:
-    (tmp_path / "folder").mkdir()
-    (tmp_path / "binary.bin").write_bytes(b"\xff\xfe\x00")
+def test_read_file_tells_a_folder_from_a_missing_file(root: Path) -> None:
+    (root / "src").mkdir()
+    (root / "logo.png").write_bytes(b"\xff\xfe\x00")
 
-    result = call_tool(read_file(tmp_path), {"path": path})
+    errors = [
+        error_without_path(read_file(root), {"path": path})
+        for path in ["src", "missing.txt", "logo.png", "../outside"]
+    ]
 
-    assert result["is_error"] is True
+    assert len(set(errors)) == 4
 
 
 def test_write_file_creates_parent_folders(tmp_path: Path) -> None:
@@ -88,6 +100,30 @@ def test_write_file_overwrites(tmp_path: Path) -> None:
     call_tool(write_file(tmp_path), {"path": "f.txt", "content": "new"})
 
     assert (tmp_path / "f.txt").read_text() == "new"
+
+
+def test_write_file_on_a_folder_says_so(root: Path) -> None:
+    (root / "src").mkdir()
+    tool = write_file(root)
+
+    with pytest.raises(ToolError):
+        tool.run(WriteFileInput(path="src", content="x"))
+    errors = [
+        error_without_path(tool, {"path": path, "content": "x"})
+        for path in ["src", ".git/config", "../outside"]
+    ]
+
+    assert len(set(errors)) == 3
+    assert list((root / "src").iterdir()) == []
+
+
+@pytest.mark.parametrize("path", [".git", "../outside"])
+def test_write_file_checks_the_path_before_the_folder(root: Path, path: str) -> None:
+    tool_input = {"path": path, "content": "x"}
+    error_without_folder = error_without_path(write_file(root), tool_input)
+    (root / path).mkdir()
+
+    assert error_without_path(write_file(root), tool_input) == error_without_folder
 
 
 @pytest.mark.parametrize("factory", [list_files, read_file, write_file])
